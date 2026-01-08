@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow Pro | Gestión Inteligente de Tareas</title>
+    
+    <!-- Dependencias -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    
+    <style>
+        :root {
+            --color-rapids: #2563eb;
+            --color-current: #3b82f6;
+            --color-calm: #60a5fa;
+            --color-completed: #10b981;
+            --color-danger: #ef4444;
+            --color-warning: #f59e0b;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --border-radius: 12px;
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        * {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .hover-lift {
+            transition: transform 0.2s ease;
+        }
+        
+        .hover-lift:hover {
+            transform: translateY(-2px);
+        }
+        
+        .smooth-transition {
+            transition: var(--transition);
+        }
+        
+        .river-lane {
+            min-height: 380px;
+            border-radius: var(--border-radius);
+            transition: var(--transition);
+            box-shadow: var(--shadow-md);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .task-card {
+            border-left: 3px solid;
+            transition: var(--transition);
+            margin-bottom: 8px;
+            cursor: grab;
+            border-radius: 10px;
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: var(--transition);
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .theme-dark {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: #f8fafc;
+        }
+        
+        .theme-dark .glass-effect {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(71, 85, 105, 0.3);
+        }
+        
+        @media (max-width: 768px) {
+            .river-lane { min-height: 280px; }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        .priority-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        
+        .priority-rapids { background-color: #ef4444; }
+        .priority-current { background-color: #f59e0b; }
+        .priority-calm { background-color: #10b981; }
+        
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        
+        .icon-btn:hover {
+            background: rgba(59, 130, 246, 0.1);
+            transform: scale(1.05);
+        }
+        
+        .color-option {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .color-option:hover {
+            transform: scale(1.1);
+        }
+        
+        .color-option.selected {
+            outline: 2px solid #3b82f6;
+            outline-offset: 2px;
+        }
+        
+        .progress-bar {
+            height: 3px;
+            background: #e5e7eb;
+            border-radius: 1.5px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        
+        .task-due-soon {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .task-actions {
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        
+        .task-card:hover .task-actions {
+            opacity: 1;
+        }
+        
+        .dropdown-content {
+            position: absolute;
+            right: 0;
+            top: 100%;
+            background: white;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            min-width: 160px;
+            z-index: 50;
+            display: none;
+        }
+        
+        .dropdown:hover .dropdown-content {
+            display: block;
+        }
+        
+        .empty-state {
+            padding: 40px 20px;
+            text-align: center;
+            color: #6b7280;
+        }
+        
+        .completed-task {
+            opacity: 0.7;
+            background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+        }
+        
+        .theme-dark .completed-task {
+            background: linear-gradient(135deg, #064e3b, #047857);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white flex items-center justify-center z-50">
+        <div class="text-center">
+            <div class="loading-spinner mx-auto mb-4"></div>
+            <div class="space-y-2">
+                <p class="text-gray-800 font-semibold text-lg">Inicializando TaskFlow Pro</p>
+                <p class="text-gray-500 text-sm">Cargando tu espacio de productividad...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header id="main-header" class="sticky top-0 z-50 glass-effect shadow-sm border-b border-gray-100 hidden">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-2.5 rounded-xl shadow-md">
+                        <i class="fas fa-water text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-800">TaskFlow Pro v2.0</h1>
+                        <p class="text-xs text-gray-500">Gestión inteligente de productividad</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <!-- Search -->
+                    <div class="hidden md:block relative">
+                        <input type="text" 
+                               id="search-tasks" 
+                               placeholder="Buscar tareas..."
+                               class="glass-effect pl-10 pr-4 py-2 rounded-xl text-sm w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm"></i>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="flex items-center space-x-2">
+                        <button id="pomodoro-toggle" class="icon-btn text-gray-700" title="Temporizador Pomodoro">
+                            <i class="fas fa-clock"></i>
+                        </button>
+                        <button id="stats-toggle" class="icon-btn text-gray-700" title="Estadísticas">
+                            <i class="fas fa-chart-bar"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- User Menu -->
+                    <div class="dropdown relative">
+                        <button class="flex items-center space-x-2 glass-effect rounded-xl px-3 py-2 smooth-transition">
+                            <div class="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center text-white text-sm">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <span class="hidden md:inline font-medium text-sm text-gray-700">Usuario</span>
+                            <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+                        </button>
+                        
+                        <div class="dropdown-content py-2">
+                            <button id="toggle-theme" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm flex items-center">
+                                <i class="fas fa-moon mr-3 text-gray-400"></i> Cambiar Tema
+                            </button>
+                            <button id="export-data" class="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm flex items-center">
+                                <i class="fas fa-download mr-3 text-gray-400"></i> Exportar
+                            </button>
+                            <div class="border-t border-gray-100 my-1"></div>
+                            <button id="clear-data" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 text-sm flex items-center">
+                                <i class="fas fa-trash mr-3"></i> Limpiar datos
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content" class="container mx-auto px-4 py-6 hidden">
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6" id="stats-grid">
+            <!-- Stats will be loaded here -->
+        </div>
+        
+        <!-- River Lanes -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8" id="river-lanes">
+            <!-- Lanes will be loaded here -->
+        </div>
+        
+        <!-- Completed Tasks -->
+        <div id="completed-section" class="hidden mb-8">
+            <!-- Completed tasks will be loaded here -->
+        </div>
+    </main>
+
+    <!-- Quick Add Button -->
+    <button id="quick-add-btn" class="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-full shadow-lg hover-lift hidden">
+        <i class="fas fa-plus text-lg"></i>
+    </button>
+
+    <!-- Task Modal (will be created dynamically) -->
+    
+    <!-- Pomodoro Timer (will be created dynamically) -->
+
+    <script>
+        // ==============================================
+        // MANEJADOR DE ERRORES GLOBAL
+        // ==============================================
+        window.addEventListener('error', function(e) {
+            console.error('Error global:', e.error);
+            const loading = document.getElementById('loading-overlay');
+            if (loading) {
+                loading.innerHTML = `
+                    <div class="text-center p-8">
+                        <div class="text-red-500 text-4xl mb-4">⚠️</div>
+                        <h2 class="text-xl font-bold text-gray-800 mb-2">Error en la aplicación</h2>
+                        <p class="text-gray-600 mb-4">${e.message || 'Error desconocido'}</p>
+                        <button onclick="location.reload()" class="px-4 py-2 bg-blue-600 text-white rounded-lg">
+                            Recargar aplicación
+                        </button>
+                    </div>
+                `;
+            }
+        });
+
+        // ==============================================
+        // VALIDADOR DE TAREAS
+        // ==============================================
+        class TaskValidator {
+            static validate(task) {
+                const errors = [];
+                
+                if (!task.title || task.title.trim().length < 1) {
+                    errors.push('El título es obligatorio');
+                }
+                
+                if (task.title.length > 200) {
+                    errors.push('El título no puede exceder 200 caracteres');
+                }
+                
+                if (task.dueDate) {
+                    const due = new Date(task.dueDate);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    
+                    if (due < today) {
+                        errors.push('La fecha límite no puede ser en el pasado');
+                    }
+                }
+                
+                return errors;
+            }
+
+            static sanitize(task) {
+                return {
+                    ...task,
+                    title: (task.title || '').trim(),
+                    description: (task.description || '').trim(),
+                    tags: Array.isArray(task.tags) ? task.tags.map(tag => tag.trim().toLowerCase()) : []
+                };
+            }
+        }
+
+        // ==============================================
+        // GESTOR DE ALMACENAMIENTO
+        // ==============================================
+        class StorageManager {
+            constructor() {
+                this.STORAGE_KEY = 'taskflow-pro-v2';
+            }
+
+            save(tasks) {
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(tasks));
+                    return true;
+                } catch (error) {
+                    console.error('Error guardando datos:', error);
+                    return false;
+                }
+            }
+
+            load() {
+                try {
+                    const data = localStorage.getItem(this.STORAGE_KEY);
+                    if (!data) {
+                        return this.getSampleData();
+                    }
+                    
+                    const tasks = JSON.parse(data);
+                    return Array.isArray(tasks) ? tasks : this.getSampleData();
+                } catch (error) {
+                    console.error('Error cargando datos:', error);
+                    return this.getSampleData();
+                }
+            }
+
+            getSampleData() {
+                return [
+                    {
+                        id: 'task-1',
+                        title: 'Revisar informe trimestral',
+                        description: 'Analizar resultados Q3 y preparar presentación ejecutiva',
+                        lane: 'rapids',
+                        dueDate: this.getDateString(1),
+                        completed: false,
+                        color: '#ef4444',
+                        tags: ['trabajo', 'urgente', 'informe'],
+                        createdAt: this.getDateString(-2),
+                        completedAt: null,
+                        timeSpent: 0
+                    },
+                    {
+                        id: 'task-2',
+                        title: 'Planificar reunión de equipo',
+                        description: 'Coordinación con departamentos',
+                        lane: 'current',
+                        dueDate: this.getDateString(3),
+                        completed: false,
+                        color: '#3b82f6',
+                        tags: ['trabajo', 'reunión'],
+                        createdAt: this.getDateString(-1),
+                        completedAt: null,
+                        timeSpent: 0
+                    },
+                    {
+                        id: 'task-3',
+                        title: 'Actualizar documentación',
+                        lane: 'calm',
+                        dueDate: this.getDateString(7),
+                        completed: true,
+                        color: '#10b981',
+                        tags: ['documentación'],
+                        createdAt: this.getDateString(-5),
+                        completedAt: this.getDateString(-1),
+                        timeSpent: 3600
+                    }
+                ];
+            }
+
+            getDateString(daysOffset = 0) {
+                const date = new Date();
+                date.setDate(date.getDate() + daysOffset);
+                return date.toISOString().split('T')[0];
+            }
+        }
+
+        // ==============================================
+        // GESTOR DE INTERFAZ
+        // ==============================================
+        class UIManager {
+            constructor() {
+                this.templates = new Map();
+                this.initTemplates();
+            }
+
+            initTemplates() {
+                // Template para tarjeta de tarea
+                this.templates.set('task-card', (task) => {
+                    const dueInfo = this.getDueDateInfo(task.dueDate);
+                    const progress = this.calculateProgress(task);
+                    const tags = task.tags || [];
+                    
+                    return `
+                        <div class="task-card glass-effect p-4 ${task.completed ? 'completed-task' : ''}" 
+                             data-id="${task.id}"
+                             style="border-left-color: ${task.color}">
+                            <div class="flex justify-between items-start">
+                                <div class="flex-1">
+                                    <div class="flex items-start justify-between">
+                                        <h4 class="font-medium text-gray-800 text-sm ${task.completed ? 'line-through' : ''}">
+                                            ${this.escapeHtml(task.title)}
+                                        </h4>
+                                        <div class="task-actions flex space-x-1">
+                                            ${this.getTaskActions(task)}
+                                        </div>
+                                    </div>
+                                    
+                                    ${task.description ? `
+                                        <p class="text-xs text-gray-600 mt-2">${this.escapeHtml(task.description)}</p>
+                                    ` : ''}
+                                    
+                                    <div class="flex flex-wrap gap-2 mt-3">
+                                        ${tags.map(tag => `
+                                            <span class="badge bg-blue-50 text-blue-700 text-xs px-2 py-1 rounded">
+                                                ${this.escapeHtml(tag)}
+                                            </span>
+                                        `).join('')}
+                                        
+                                        ${dueInfo.text ? `
+                                            <span class="badge ${dueInfo.class} text-xs px-2 py-1 rounded">
+                                                ${dueInfo.text}
+                                            </span>
+                                        ` : ''}
+                                    </div>
+                                    
+                                    ${!task.completed && task.dueDate ? `
+                                        <div class="progress-bar mt-2">
+                                            <div class="progress-fill" style="width: ${progress}%; background: ${task.color}"></div>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                // Template para estadísticas
+                this.templates.set('stats-card', (stat) => `
+                    <div class="glass-effect p-4 rounded-xl hover-lift">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-lg font-bold ${stat.color}">${stat.value}</div>
+                                <div class="text-xs text-gray-500">${stat.label}</div>
+                            </div>
+                            <div class="${stat.iconColor}">
+                                <i class="fas fa-${stat.icon}"></i>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            }
+
+            getTaskActions(task) {
+                if (task.completed) {
+                    return `
+                        <button onclick="app.uncompleteTask('${task.id}')" class="icon-btn text-blue-600" title="Reactivar">
+                            <i class="fas fa-redo text-xs"></i>
+                        </button>
+                        <button onclick="app.deleteTask('${task.id}')" class="icon-btn text-red-600" title="Eliminar">
+                            <i class="fas fa-trash text-xs"></i>
+                        </button>
+                    `;
+                }
+
+                return `
+                    <button onclick="app.completeTask('${task.id}')" class="icon-btn text-green-600" title="Completar">
+                        <i class="fas fa-check text-xs"></i>
+                    </button>
+                    <button onclick="app.editTask('${task.id}')" class="icon-btn text-blue-600" title="Editar">
+                        <i class="fas fa-edit text-xs"></i>
+                    </button>
+                    <button onclick="app.deleteTask('${task.id}')" class="icon-btn text-red-600" title="Eliminar">
+                        <i class="fas fa-trash text-xs"></i>
+                    </button>
+                `;
+            }
+
+            getDueDateInfo(dueDate) {
+                if (!dueDate) return { text: '', class: '' };
+                
+                const due = new Date(dueDate);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                const timeDiff = due.getTime() - today.getTime();
+                const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+                
+                if (daysDiff < 0) {
+                    return { 
+                        text: `Vencida hace ${Math.abs(daysDiff)}d`, 
+                        class: 'bg-red-100 text-red-800' 
+                    };
+                } else if (daysDiff === 0) {
+                    return { 
+                        text: 'Hoy', 
+                        class: 'bg-red-100 text-red-800 task-due-soon' 
+                    };
+                } else if (daysDiff === 1) {
+                    return { 
+                        text: 'Mañana', 
+                        class: 'bg-orange-100 text-orange-800 task-due-soon' 
+                    };
+                } else if (daysDiff <= 3) {
+                    return { 
+                        text: `${daysDiff}d`, 
+                        class: 'bg-orange-100 text-orange-800' 
+                    };
+                } else {
+                    return { 
+                        text: `${daysDiff}d`, 
+                        class: 'bg-gray-100 text-gray-800' 
+                    };
+                }
+            }
+
+            calculateProgress(task) {
+                if (!task.createdAt || !task.dueDate) return 0;
+                
+                const created = new Date(task.createdAt);
+                const due = new Date(task.dueDate);
+                const now = new Date();
+                
+                if (now >= due) return 100;
+                if (now <= created) return 0;
+                
+                const total = due.getTime() - created.getTime();
+                const elapsed = now.getTime() - created.getTime();
+                
+                return Math.min(Math.round((elapsed / total) * 100), 100);
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            render(elementId, templateName, data) {
+                const container = document.getElementById(elementId);
+                if (!container) return;
+
+                const template = this.templates.get(templateName);
+                if (!template) return;
+
+                if (Array.isArray(data)) {
+                    container.innerHTML = data.map(item => template(item)).join('');
+                } else {
+                    container.innerHTML = template(data);
+                }
+            }
+        }
+
+        // ==============================================
+        // GESTOR DE ANALÍTICAS
+        // ==============================================
+        class AnalyticsManager {
+            calculateStats(tasks) {
+                const total = tasks.length;
+                const completed = tasks.filter(t => t.completed).length;
+                const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+                
+                // Tareas urgentes (vencen hoy o ya vencieron)
+                const today = new Date().toISOString().split('T')[0];
+                const tomorrow = new Date();
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                const tomorrowStr = tomorrow.toISOString().split('T')[0];
+                
+                const urgent = tasks.filter(t => 
+                    !t.completed && 
+                    t.dueDate && 
+                    (t.dueDate <= today || t.dueDate === tomorrowStr)
+                ).length;
+
+                // Tiempo promedio de completado
+                const completedTasks = tasks.filter(t => t.completed && t.createdAt && t.completedAt);
+                let avgCompletionTime = 0;
+                
+                if (completedTasks.length > 0) {
+                    const totalDays = completedTasks.reduce((sum, task) => {
+                        const created = new Date(task.createdAt);
+                        const completed = new Date(task.completedAt);
+                        return sum + Math.ceil((completed - created) / (1000 * 3600 * 24));
+                    }, 0);
+                    
+                    avgCompletionTime = Math.round(totalDays / completedTasks.length);
+                }
+
+                // Tareas por prioridad
+                const byLane = {
+                    rapids: tasks.filter(t => t.lane === 'rapids' && !t.completed).length,
+                    current: tasks.filter(t => t.lane === 'current' && !t.completed).length,
+                    calm: tasks.filter(t => t.lane === 'calm' && !t.completed).length
+                };
+
+                return {
+                    total,
+                    completed,
+                    completionRate,
+                    urgent,
+                    avgCompletionTime,
+                    byLane
+                };
+            }
+
+            createStatsCards(stats) {
+                return [
+                    {
+                        value: stats.total,
+                        label: 'Tareas totales',
+                        icon: 'tasks',
+                        color: 'text-gray-800',
+                        iconColor: 'text-blue-500'
+                    },
+                    {
+                        value: `${stats.completionRate}%`,
+                        label: 'Tasa completado',
+                        icon: 'chart-pie',
+                        color: 'text-green-600',
+                        iconColor: 'text-green-500'
+                    },
+                    {
+                        value: `${stats.avgCompletionTime}d`,
+                        label: 'Promedio/tarea',
+                        icon: 'clock',
+                        color: 'text-orange-600',
+                        iconColor: 'text-orange-500'
+                    },
+                    {
+                        value: stats.urgent,
+                        label: 'Tareas urgentes',
+                        icon: 'exclamation-circle',
+                        color: 'text-red-600',
+                        iconColor: 'text-red-500'
+                    }
+                ];
+            }
+        }
+
+        // ==============================================
+        // APLICACIÓN PRINCIPAL
+        // ==============================================
+        class TaskFlowApp {
+            constructor() {
+                this.storage = new StorageManager();
+                this.ui = new UIManager();
+                this.analytics = new AnalyticsManager();
+                
+                this.state = {
+                    tasks: [],
+                    showCompleted: false,
+                    theme: localStorage.getItem('taskflow-theme') || 'light',
+                    searchQuery: ''
+                };
+
+                this.init();
+            }
+
+            async init() {
+                try {
+                    // Cargar tareas
+                    this.state.tasks = this.storage.load();
+                    
+                    // Vincular eventos
+                    this.bindEvents();
+                    
+                    // Aplicar tema
+                    this.applyTheme();
+                    
+                    // Renderizar
+                    this.render();
+                    
+                    // Ocultar loading
+                    setTimeout(() => {
+                        const loading = document.getElementById('loading-overlay');
+                        loading.style.opacity = '0';
+                        setTimeout(() => {
+                            loading.style.display = 'none';
+                            document.getElementById('main-header').classList.remove('hidden');
+                            document.getElementById('main-content').classList.remove('hidden');
+                            document.getElementById('quick-add-btn').classList.remove('hidden');
+                        }, 300);
+                    }, 800);
+
+                } catch (error) {
+                    console.error('Error inicializando:', error);
+                    this.showToast('Error al inicializar la aplicación', 'error');
+                    
+                    // Forzar mostrar la aplicación
+                    document.getElementById('loading-overlay').style.display = 'none';
+                    document.getElementById('main-header').classList.remove('hidden');
+                    document.getElementById('main-content').classList.remove('hidden');
+                    document.getElementById('quick-add-btn').classList.remove('hidden');
+                }
+            }
+
+            bindEvents() {
+                // Búsqueda
+                const searchInput = document.getElementById('search-tasks');
+                if (searchInput) {
+                    searchInput.addEventListener('input', (e) => {
+                        this.state.searchQuery = e.target.value.toLowerCase();
+                        this.render();
+                    });
+                }
+
+                // Botón de agregar
+                document.getElementById('quick-add-btn').addEventListener('click', () => {
+                    this.showTaskForm();
+                });
+
+                // Botones del menú
+                document.getElementById('toggle-theme').addEventListener('click', () => {
+                    this.toggleTheme();
+                });
+
+                document.getElementById('export-data').addEventListener('click', () => {
+                    this.exportData();
+                });
+
+                document.getElementById('clear-data').addEventListener('click', () => {
+                    this.clearAllData();
+                });
+
+                document.getElementById('stats-toggle').addEventListener('click', () => {
+                    this.showStatsModal();
+                });
+
+                document.getElementById('pomodoro-toggle').addEventListener('click', () => {
+                    this.showPomodoroTimer();
+                });
+
+                // Tecla Escape para cerrar modales
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        this.closeAllModals();
+                    }
+                });
+            }
+
+            render() {
+                // Filtrar tareas según búsqueda
+                const filteredTasks = this.state.searchQuery 
+                    ? this.state.tasks.filter(task => 
+                        task.title.toLowerCase().includes(this.state.searchQuery) ||
+                        (task.description && task.description.toLowerCase().includes(this.state.searchQuery)) ||
+                        (task.tags && task.tags.some(tag => tag.toLowerCase().includes(this.state.searchQuery)))
+                      )
+                    : this.state.tasks;
+
+                const stats = this.analytics.calculateStats(filteredTasks);
+                
+                // Renderizar estadísticas
+                const statsCards = this.analytics.createStatsCards(stats);
+                this.ui.render('stats-grid', 'stats-card', statsCards);
+
+                // Renderizar carriles
+                this.renderLanes(filteredTasks);
+
+                // Renderizar completadas
+                this.renderCompleted(filteredTasks);
+
+                // Actualizar contadores del header
+                this.updateHeaderCounters(stats);
+            }
+
+            renderLanes(tasks) {
+                const lanes = ['rapids', 'current', 'calm'];
+                const laneConfig = {
+                    rapids: { 
+                        title: 'Rápidos', 
+                        subtitle: 'Urgente / Alta prioridad', 
+                        color: '#1e40af',
+                        textColor: 'text-blue-800'
+                    },
+                    current: { 
+                        title: 'Corriente', 
+                        subtitle: 'En progreso / Normal', 
+                        color: '#2563eb',
+                        textColor: 'text-blue-600'
+                    },
+                    calm: { 
+                        title: 'Calma', 
+                        subtitle: 'Baja prioridad / Ideas', 
+                        color: '#60a5fa',
+                        textColor: 'text-blue-400'
+                    }
+                };
+
+                const lanesHTML = lanes.map(lane => {
+                    const laneTasks = tasks.filter(t => t.lane === lane && !t.completed);
+                    const count = laneTasks.length;
+                    const config = laneConfig[lane];
+                    
+                    return `
+                        <div class="river-lane glass-effect">
+                            <div class="h-full rounded-[16px] p-5" style="border-left: 3px solid ${config.color}">
+                                <div class="lane-header mb-4">
+                                    <div class="flex justify-between items-center">
+                                        <div>
+                                            <h3 class="font-bold ${config.textColor} flex items-center text-base">
+                                                <span class="priority-indicator priority-${lane}"></span>
+                                                ${config.title}
+                                            </h3>
+                                            <p class="text-xs ${config.textColor} mt-1">
+                                                ${config.subtitle}
+                                            </p>
+                                        </div>
+                                        <span class="bg-${config.textColor.replace('text-', '')} bg-opacity-20 text-${config.textColor.replace('text-', '')} px-2 py-1 rounded-full text-xs font-medium">
+                                            ${count}
+                                        </span>
+                                    </div>
+                                </div>
+                                
+                                <div id="${lane}-tasks" class="task-list min-h-[200px]">
+                                    ${laneTasks.length > 0 
+                                        ? laneTasks.map(task => this.ui.templates.get('task-card')(task)).join('')
+                                        : this.getEmptyState(lane)
+                                    }
+                                </div>
+                                
+                                <div class="text-center pt-4 border-t border-gray-100 mt-4">
+                                    <button onclick="app.showTaskForm('${lane}')" 
+                                            class="${config.textColor} hover:opacity-80 text-xs font-medium w-full py-2">
+                                        <i class="fas fa-plus mr-2"></i> Nueva tarea
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('river-lanes').innerHTML = lanesHTML;
+                
+                // Inicializar drag and drop
+                this.initSortable();
+            }
+
+            renderCompleted(tasks) {
+                const completedTasks = tasks.filter(t => t.completed);
+                
+                if (completedTasks.length === 0 && !this.state.showCompleted) {
+                    document.getElementById('completed-section').classList.add('hidden');
+                    return;
+                }
+
+                const completedHTML = `
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center">
+                            <div class="bg-green-100 text-green-800 p-2 rounded-lg mr-3">
+                                <i class="fas fa-check-circle text-sm"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-gray-800">Tareas Completadas</h3>
+                                <p class="text-xs text-gray-500">${completedTasks.length} tareas finalizadas</p>
+                            </div>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button onclick="app.toggleCompleted()" class="text-sm text-gray-600 hover:text-gray-800 px-3 py-1.5 rounded-lg bg-gray-100">
+                                ${this.state.showCompleted ? 'Ocultar' : 'Mostrar'}
+                            </button>
+                            ${completedTasks.length > 0 ? `
+                                <button onclick="app.clearCompleted()" class="text-sm text-red-600 hover:text-red-800 px-3 py-1.5 rounded-lg bg-red-50">
+                                    Limpiar
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    ${this.state.showCompleted ? `
+                        <div class="bg-gradient-to-r from-green-50 to-emerald-50 rounded-2xl p-5">
+                            <div id="completed-tasks-list">
+                                ${completedTasks.map(task => this.ui.templates.get('task-card')(task)).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+
+                const completedSection = document.getElementById('completed-section');
+                completedSection.innerHTML = completedHTML;
+                completedSection.classList.remove('hidden');
+            }
+
+            getEmptyState(lane) {
+                const messages = {
+                    rapids: 'No hay tareas urgentes',
+                    current: 'No hay tareas en progreso',
+                    calm: 'No hay tareas de baja prioridad'
+                };
+                
+                const icons = {
+                    rapids: 'bolt',
+                    current: 'stream',
+                    calm: 'water'
+                };
+                
+                return `
+                    <div class="empty-state">
+                        <i class="fas fa-${icons[lane]} text-3xl text-gray-300 mb-3"></i>
+                        <p class="text-gray-500 text-sm">${messages[lane]}</p>
+                    </div>
+                `;
+            }
+
+            updateHeaderCounters(stats) {
+                const elements = {
+                    'total-tasks': stats.total,
+                    'completed-tasks': stats.completed,
+                    'urgent-tasks': stats.urgent
+                };
+
+                Object.entries(elements).forEach(([id, value]) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = value;
+                });
+            }
+
+            // ==================== CRUD OPERATIONS ====================
+            createTask(taskData) {
+                const errors = TaskValidator.validate(taskData);
+                if (errors.length > 0) {
+                    this.showToast(errors[0], 'error');
+                    return null;
+                }
+
+                const sanitized = TaskValidator.sanitize(taskData);
+                
+                const task = {
+                    id: `task-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                    ...sanitized,
+                    completed: false,
+                    createdAt: new Date().toISOString().split('T')[0],
+                    completedAt: null,
+                    timeSpent: 0
+                };
+
+                this.state.tasks.push(task);
+                this.saveTasks();
+                this.render();
+                this.showToast('Tarea creada exitosamente', 'success');
+                
+                return task;
+            }
+
+            updateTask(taskId, updates) {
+                const index = this.state.tasks.findIndex(t => t.id === taskId);
+                if (index === -1) return;
+
+                const updated = { ...this.state.tasks[index], ...updates };
+                const errors = TaskValidator.validate(updated);
+                
+                if (errors.length > 0) {
+                    this.showToast(errors[0], 'error');
+                    return;
+                }
+
+                this.state.tasks[index] = TaskValidator.sanitize(updated);
+                this.saveTasks();
+                this.render();
+                this.showToast('Tarea actualizada', 'success');
+            }
+
+            deleteTask(taskId) {
+                if (!confirm('¿Estás seguro de eliminar esta tarea?')) return;
+                
+                this.state.tasks = this.state.tasks.filter(t => t.id !== taskId);
+                this.saveTasks();
+                this.render();
+                this.showToast('Tarea eliminada', 'info');
+            }
+
+            completeTask(taskId) {
+                this.updateTask(taskId, {
+                    completed: true,
+                    completedAt: new Date().toISOString().split('T')[0]
+                });
+                
+                if (!this.state.showCompleted) {
+                    this.toggleCompleted();
+                }
+            }
+
+            uncompleteTask(taskId) {
+                this.updateTask(taskId, {
+                    completed: false,
+                    completedAt: null
+                });
+            }
+
+            // ==================== MODALES ====================
+            showTaskForm(lane = null) {
+                const modalHTML = `
+                    <div id="task-modal" class="modal-overlay active">
+                        <div class="glass-effect rounded-2xl p-6 max-w-md w-11/12 max-h-[90vh] overflow-y-auto">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="text-xl font-bold text-gray-800">Nueva Tarea</h3>
+                                <button onclick="app.closeModal()" class="icon-btn text-gray-500">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            
+                            <form id="task-form">
+                                <input type="hidden" id="task-id">
+                                
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-gray-700 text-sm font-medium mb-2">Título *</label>
+                                        <input type="text" id="task-title" required 
+                                               class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                               placeholder="¿Qué necesitas hacer?">
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-gray-700 text-sm font-medium mb-2">Descripción</label>
+                                        <textarea id="task-description" rows="2"
+                                                  class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                                                  placeholder="Detalles adicionales"></textarea>
+                                    </div>
+                                    
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-gray-700 text-sm font-medium mb-2">Prioridad</label>
+                                            <select id="task-lane" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                                <option value="rapids">Rápidos (Alta)</option>
+                                                <option value="current" selected>Corriente (Media)</option>
+                                                <option value="calm">Calma (Baja)</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <div>
+                                            <label class="block text-gray-700 text-sm font-medium mb-2">Fecha límite</label>
+                                            <input type="date" id="task-due-date"
+                                                   class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-gray-700 text-sm font-medium mb-2">Color</label>
+                                        <div class="flex space-x-2">
+                                            ${['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'].map(color => `
+                                                <div class="color-option ${color === '#3b82f6' ? 'selected' : ''}"
+                                                     style="background: ${color}"
+                                                     onclick="app.selectColor('${color}')">
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                        <input type="hidden" id="task-color" value="#3b82f6">
+                                    </div>
+                                </div>
+                                
+                                <div class="flex justify-end space-x-3 mt-6 pt-6 border-t">
+                                    <button type="button" onclick="app.closeModal()"
+                                            class="px-4 py-2 border rounded-lg hover:bg-gray-50">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit"
+                                            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                                        Guardar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                `;
+
+                this.closeAllModals();
+                document.body.insertAdjacentHTML('beforeend', modalHTML);
+                
+                if (lane) {
+                    document.getElementById('task-lane').value = lane;
+                }
+                
+                // Vincular evento del formulario
+                document.getElementById('task-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleTaskSubmit();
+                });
+                
+                setTimeout(() => document.getElementById('task-title').focus(), 100);
+            }
+
+            editTask(taskId) {
+                const task = this.state.tasks.find(t => t.id === taskId);
+                if (!task) return;
+
+                this.showTaskForm();
+                
+                // Llenar formulario
+                setTimeout(() => {
+                    document.getElementById('task-id').value = task.id;
+                    document.getElementById('task-title').value = task.title;
+                    document.getElementById('task-description').value = task.description || '';
+                    document.getElementById('task-lane').value = task.lane;
+                    document.getElementById('task-due-date').value = task.dueDate || '';
+                    document.getElementById('task-color').value = task.color;
+                    this.selectColor(task.color);
+                    
+                    // Cambiar título del modal
+                    document.querySelector('#task-modal h3').textContent = 'Editar Tarea';
+                }, 50);
+            }
+
+            handleTaskSubmit() {
+                const taskData = {
+                    title: document.getElementById('task-title').value,
+                    description: document.getElementById('task-description').value,
+                    lane: document.getElementById('task-lane').value,
+                    dueDate: document.getElementById('task-due-date').value,
+                    color: document.getElementById('task-color').value,
+                    tags: []
+                };
+
+                const taskId = document.getElementById('task-id').value;
+                
+                if (taskId) {
+                    this.updateTask(taskId, taskData);
+                } else {
+                    this.createTask(taskData);
+                }
+                
+                this.closeModal();
+            }
+
+            selectColor(color) {
+                document.getElementById('task-color').value = color;
+                document.querySelectorAll('.color-option').forEach(opt => {
+                    opt.classList.toggle('selected', opt.style.background === color);
+                });
+            }
+
+            showStatsModal() {
+                const stats = this.analytics.calculateStats(this.state.tasks);
+                
+                const modalHTML = `
+                    <div id="stats-modal" class="modal-overlay active">
+                        <div class="glass-effect rounded-2xl p-6 max-w-2xl w-11/12 max-h-[90vh] overflow-y-auto">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="text-xl font-bold text-gray-800">Estadísticas</h3>
+                                <button onclick="app.closeModal()" class="icon-btn text-gray-500">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-6">
+                                <div>
+                                    <h4 class="font-bold text-gray-700 mb-4">Distribución de Tareas</h4>
+                                    <canvas id="stats-chart" width="200" height="200"></canvas>
+                                </div>
+                                
+                                <div class="space-y-4">
+                                    <div class="p-4 bg-blue-50 rounded-lg">
+                                        <div class="text-2xl font-bold text-blue-700">${stats.completionRate}%</div>
+                                        <div class="text-sm text-blue-600">Tasa de completado</div>
+                                    </div>
+                                    
+                                    <div class="p-4 bg-green-50 rounded-lg">
+                                        <div class="text-2xl font-bold text-green-700">${stats.avgCompletionTime}d</div>
+                                        <div class="text-sm text-green-600">Promedio por tarea</div>
+                                    </div>
+                                    
+                                    <div class="p-4 bg-orange-50 rounded-lg">
+                                        <div class="text-2xl font-bold text-orange-700">${stats.urgent}</div>
+                                        <div class="text-sm text-orange-600">Tareas urgentes</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-6 pt-6 border-t">
+                                <button onclick="app.exportReport()" class="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                                    <i class="fas fa-file-export mr-2"></i> Exportar Reporte
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                this.closeAllModals();
+                document.body.insertAdjacentHTML('beforeend', modalHTML);
+                
+                // Renderizar gráfico
+                setTimeout(() => {
+                    this.renderChart(stats);
+                }, 100);
+            }
+
+            showPomodoroTimer() {
+                const modalHTML = `
+                    <div id="pomodoro-modal" class="modal-overlay active">
+                        <div class="glass-effect rounded-2xl p-6 max-w-md w-11/12">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="text-xl font-bold text-gray-800">Pomodoro Timer</h3>
+                                <button onclick="app.closeModal()" class="icon-btn text-gray-500">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="text-center">
+                                <div class="text-5xl font-bold text-blue-600 mb-4" id="timer-display">25:00</div>
+                                <div class="text-gray-500 mb-6" id="timer-phase">Sesión de trabajo</div>
+                                
+                                <div class="flex justify-center space-x-4">
+                                    <button id="start-timer" class="px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                                        <i class="fas fa-play mr-2"></i>Iniciar
+                                    </button>
+                                    <button id="pause-timer" class="px-6 py-3 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600">
+                                        <i class="fas fa-pause mr-2"></i>Pausar
+                                    </button>
+                                    <button id="reset-timer" class="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600">
+                                        <i class="fas fa-redo mr-2"></i>Reiniciar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                this.closeAllModals();
+                document.body.insertAdjacentHTML('beforeend', modalHTML);
+                
+                // Inicializar temporizador
+                this.initPomodoro();
+            }
+
+            closeModal() {
+                const modals = document.querySelectorAll('.modal-overlay');
+                modals.forEach(modal => modal.remove());
+            }
+
+            closeAllModals() {
+                this.closeModal();
+            }
+
+            // ==================== UTILIDADES ====================
+            initSortable() {
+                ['rapids', 'current', 'calm'].forEach(lane => {
+                    const element = document.getElementById(`${lane}-tasks`);
+                    if (element) {
+                        new Sortable(element, {
+                            group: 'tasks',
+                            animation: 150,
+                            onEnd: (evt) => {
+                                const taskId = evt.item.dataset.id;
+                                const newLane = evt.to.parentElement.parentElement.id.replace('-tasks', '');
+                                
+                                if (taskId && newLane) {
+                                    this.updateTask(taskId, { lane: newLane });
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+
+            initPomodoro() {
+                let timer = null;
+                let timeLeft = 25 * 60; // 25 minutos en segundos
+                let isRunning = false;
+                let isWorkSession = true;
+
+                const updateDisplay = () => {
+                    const minutes = Math.floor(timeLeft / 60);
+                    const seconds = timeLeft % 60;
+                    document.getElementById('timer-display').textContent = 
+                        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                    
+                    document.getElementById('timer-phase').textContent = 
+                        isWorkSession ? 'Sesión de trabajo' : 'Descanso';
+                };
+
+                const startTimer = () => {
+                    if (isRunning) return;
+                    isRunning = true;
+                    
+                    timer = setInterval(() => {
+                        timeLeft--;
+                        updateDisplay();
+                        
+                        if (timeLeft <= 0) {
+                            clearInterval(timer);
+                            isWorkSession = !isWorkSession;
+                            timeLeft = isWorkSession ? 25 * 60 : 5 * 60;
+                            this.showToast(
+                                isWorkSession ? '¡Hora de trabajar!' : '¡Hora de descansar!',
+                                isWorkSession ? 'info' : 'success'
+                            );
+                            startTimer();
+                        }
+                    }, 1000);
+                };
+
+                const pauseTimer = () => {
+                    isRunning = false;
+                    clearInterval(timer);
+                };
+
+                const resetTimer = () => {
+                    pauseTimer();
+                    isWorkSession = true;
+                    timeLeft = 25 * 60;
+                    updateDisplay();
+                };
+
+                // Vincular eventos
+                document.getElementById('start-timer').addEventListener('click', startTimer);
+                document.getElementById('pause-timer').addEventListener('click', pauseTimer);
+                document.getElementById('reset-timer').addEventListener('click', resetTimer);
+
+                updateDisplay();
+            }
+
+            renderChart(stats) {
+                const canvas = document.getElementById('stats-chart');
+                if (!canvas) return;
+
+                const ctx = canvas.getContext('2d');
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Rápidos', 'Corriente', 'Calma', 'Completadas'],
+                        datasets: [{
+                            data: [
+                                stats.byLane.rapids,
+                                stats.byLane.current,
+                                stats.byLane.calm,
+                                stats.completed
+                            ],
+                            backgroundColor: [
+                                '#ef4444',
+                                '#3b82f6',
+                                '#60a5fa',
+                                '#10b981'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+            }
+
+            saveTasks() {
+                this.storage.save(this.state.tasks);
+            }
+
+            toggleCompleted() {
+                this.state.showCompleted = !this.state.showCompleted;
+                this.render();
+            }
+
+            clearCompleted() {
+                if (this.state.tasks.filter(t => t.completed).length === 0) {
+                    this.showToast('No hay tareas completadas', 'warning');
+                    return;
+                }
+
+                if (confirm('¿Eliminar todas las tareas completadas?')) {
+                    this.state.tasks = this.state.tasks.filter(t => !t.completed);
+                    this.saveTasks();
+                    this.render();
+                    this.showToast('Tareas completadas eliminadas', 'success');
+                }
+            }
+
+            clearAllData() {
+                if (confirm('¿Estás seguro de eliminar TODOS los datos? Esta acción no se puede deshacer.')) {
+                    this.state.tasks = [];
+                    this.saveTasks();
+                    this.render();
+                    this.showToast('Todos los datos han sido eliminados', 'success');
+                }
+            }
+
+            toggleTheme() {
+                this.state.theme = this.state.theme === 'light' ? 'dark' : 'light';
+                document.body.classList.toggle('theme-dark', this.state.theme === 'dark');
+                localStorage.setItem('taskflow-theme', this.state.theme);
+                
+                this.showToast(`Tema ${this.state.theme === 'dark' ? 'oscuro' : 'claro'} activado`, 'info');
+            }
+
+            applyTheme() {
+                if (this.state.theme === 'dark') {
+                    document.body.classList.add('theme-dark');
+                }
+            }
+
+            exportData() {
+                const data = JSON.stringify(this.state.tasks, null, 2);
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `taskflow-export-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                
+                URL.revokeObjectURL(url);
+                this.showToast('Datos exportados', 'success');
+            }
+
+            exportReport() {
+                const stats = this.analytics.calculateStats(this.state.tasks);
+                const report = `
+TaskFlow Pro - Reporte de Productividad
+========================================
+Fecha: ${new Date().toLocaleDateString()}
+
+ESTADÍSTICAS GENERALES
+---------------------
+Tareas totales: ${stats.total}
+Tareas completadas: ${stats.completed}
+Tasa de completado: ${stats.completionRate}%
+Tareas urgentes: ${stats.urgent}
+Tiempo promedio por tarea: ${stats.avgCompletionTime} días
+
+DISTRIBUCIÓN POR PRIORIDAD
+--------------------------
+Rápidos (Alta): ${stats.byLane.rapids}
+Corriente (Media): ${stats.byLane.current}
+Calma (Baja): ${stats.byLane.calm}
+
+TAREAS PENDIENTES
+-----------------
+${this.state.tasks.filter(t => !t.completed).map(t => `- ${t.title} (${t.lane})`).join('\n')}
+                `;
+
+                const blob = new Blob([report], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `taskflow-report-${new Date().toISOString().split('T')[0]}.txt`;
+                a.click();
+                
+                URL.revokeObjectURL(url);
+                this.showToast('Reporte exportado', 'success');
+            }
+
+            showToast(message, type = 'info') {
+                const colors = {
+                    success: '#10b981',
+                    error: '#ef4444',
+                    warning: '#f59e0b',
+                    info: '#3b82f6'
+                };
+
+                Toastify({
+                    text: message,
+                    duration: 3000,
+                    gravity: "top",
+                    position: "right",
+                    backgroundColor: colors[type] || colors.info,
+                    stopOnFocus: true,
+                    className: "rounded-lg shadow-lg"
+                }).showToast();
+            }
+        }
+
+        // ==============================================
+        // INICIALIZACIÓN
+        // ==============================================
+        let app;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            app = new TaskFlowApp();
+            // Hacer la app globalmente accesible
+            window.app = app;
+        });
+    </script>
+</body>
+</html>
